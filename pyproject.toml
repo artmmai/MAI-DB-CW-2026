@@ -1,0 +1,47 @@
+[project]
+name = "airbooking"
+version = "0.1.0"
+description = "Система бронирования авиабилетов — курсовой проект по дисциплине «Базы данных»"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.14",
+    "fastapi>=0.115",
+    "jinja2>=3.1",
+    "psycopg[binary]>=3.2",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    # SQLAlchemy 2.0: Mapped и mapped_column.
+    "sqlalchemy>=2.0.36,<2.1",
+    "uvicorn[standard]>=0.30",
+]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.27",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# Проект — не библиотека: код запускается прямо из папки, в .venv ставятся только зависимости.
+package = false
+# Кэш uv лежит внутри проекта, а не в домашней папке: команды uv запускаются из корня проекта.
+cache-dir = ".uv-cache"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+# alembic — сторонний пакет, но в проекте есть одноимённая папка с миграциями;
+# builders, dbkit и ledger — модули тестов, лежащие вне корня
+# (у ledger есть тёзка среди сторонних пакетов).
+known-third-party = ["alembic"]
+known-first-party = ["app", "builders", "dbkit", "ledger"]

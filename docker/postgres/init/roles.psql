@@ -1,0 +1,33 @@
+-- Роли проекта. Выполняется суперпользователем один раз: при первой инициализации
+-- контейнера PostgreSQL (01_roles.sh) или командой scripts/init_roles.sh для локального кластера.
+--
+-- Ожидает переменные psql: db_name, app_user, app_password, migrator, migrator_password.
+-- Расширение файла .psql, а не .sql: скрипт входа контейнера выполняет *.sql сам,
+-- без переменных psql, и тогда этот файл сломался бы.
+\set ON_ERROR_STOP on
+
+SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'app_user') AS "app_exists",
+       EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'migrator') AS "migrator_exists"
+\gset
+
+\if :app_exists
+    \echo роль :"app_user" уже существует
+\else
+    -- Прикладная роль: минимум прав, ни одна таблица ей не принадлежит.
+    CREATE ROLE :"app_user" LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS
+        PASSWORD :'app_password';
+\endif
+
+\if :migrator_exists
+    \echo роль :"migrator" уже существует
+\else
+    -- Роль миграций: владелец базы и всех объектов схемы. CREATEDB — для тестовых баз.
+    CREATE ROLE :"migrator" LOGIN CREATEDB NOSUPERUSER NOCREATEROLE NOBYPASSRLS
+        PASSWORD :'migrator_password';
+\endif
+
+-- База переходит роли миграций: владелец базы может создавать доверенные расширения (btree_gist).
+ALTER DATABASE :"db_name" OWNER TO :"migrator";
+
+GRANT CONNECT ON DATABASE :"db_name" TO :"app_user";
+GRANT USAGE ON SCHEMA public TO :"app_user";
