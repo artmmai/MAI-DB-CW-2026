@@ -1,0 +1,285 @@
+/* Интерфейс без сборки: один файл стилей, системный шрифт, ничего кроме CSS. */
+:root {
+  --ink: #1d2733;
+  --muted: #64707e;
+  --line: #d9e0e7;
+  --paper: #ffffff;
+  --bg: #f4f6f9;
+  --accent: #0b5fff;
+  --ok: #1c7c46;
+  --wait: #8a5a00;
+  --off: #64707e;
+  --bad: #b42318;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font: 16px/1.5 system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+}
+
+a {
+  color: var(--accent);
+}
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: center;
+  padding: 12px 16px;
+  background: var(--paper);
+  border-bottom: 1px solid var(--line);
+}
+
+.brand {
+  font-weight: 700;
+  font-size: 20px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.top nav a {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.top nav a:hover {
+  background: var(--bg);
+  color: var(--accent);
+}
+
+h1 {
+  font-size: 26px;
+  margin: 0 0 16px;
+}
+
+h2 {
+  font-size: 19px;
+  margin: 32px 0 8px;
+}
+
+.muted {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 14px;
+}
+
+.notice {
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #e6f4ea;
+  border: 1px solid #b7dfc4;
+}
+
+.notice.bad {
+  background: #fdecea;
+  border-color: #f3b9b3;
+}
+
+.bad {
+  display: block;
+  color: var(--bad);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+th,
+td {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+th {
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  background: #fafbfc;
+}
+
+th a {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.scroll {
+  overflow-x: auto;
+}
+
+label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--muted);
+}
+
+input,
+select,
+button {
+  font: inherit;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+input:focus,
+select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+button {
+  cursor: pointer;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+button.danger {
+  background: var(--paper);
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+  margin: 0 0 20px;
+}
+
+table input {
+  min-width: 96px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 16px;
+  margin: 0 0 20px;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.badge.ok {
+  background: #e6f4ea;
+  color: var(--ok);
+}
+
+.badge.wait {
+  background: #fff4d6;
+  color: var(--wait);
+}
+
+.badge.off {
+  background: #eceff3;
+  color: var(--off);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+
+.actions form {
+  min-width: 280px;
+  padding: 16px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.actions form h2 {
+  margin-top: 0;
+}
+
+.actions label {
+  margin-bottom: 8px;
+}
+
+.pager {
+  display: flex;
+  gap: 16px;
+  margin: 12px 0;
+}
+
+.cabin {
+  display: inline-block;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+
+.cabin-row {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.seat {
+  width: 44px;
+  padding: 2px 0;
+  text-align: center;
+  border-radius: 4px;
+  background: #e6f4ea;
+  color: var(--ok);
+  font-size: 13px;
+}
+
+.seat.taken {
+  background: #eceff3;
+  color: var(--off);
+}

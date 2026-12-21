@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Справочники — Airbooking{% endblock %}
+{% block content %}
+<h1>Справочники</h1>
+<p class="muted">Страница для чтения: добавлять и менять записи можно через REST API.</p>
+
+{% for title, rows in tables %}
+<section>
+  <h2>{{ title }} <span class="muted">{{ rows | length }}</span></h2>
+  {% if rows %}
+  <table>
+    <thead>
+      <tr>{% for name in rows[0] %}<th>{{ column(name) }}</th>{% endfor %}</tr>
+    </thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>{% for name, value in row.items() %}<td>{{ cell(value, name, row) }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">Пусто.</p>
+  {% endif %}
+</section>
+{% endfor %}
+{% endblock %}

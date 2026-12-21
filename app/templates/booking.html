@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Бронь {{ booking.booking_code }} — Airbooking{% endblock %}
+{% block content %}
+<h1>Бронь {{ booking.booking_code }} {{ m.badge(booking.status) }}</h1>
+<dl class="facts">
+  <dt>Создана</dt><dd>{{ booking.created_at | when }}</dd>
+  <dt>Платёж</dt>
+  <dd>
+    {{ booking.payment.amount | money }} — {{ label(booking.payment.status) }}
+    {%- if booking.payment.method %}, {{ label(booking.payment.method) }}{% endif %}
+    {%- if booking.payment.paid_at %}, оплачено {{ booking.payment.paid_at | when }}{% endif %}
+    {%- if booking.payment.refunded_at %}, возвращено {{ booking.payment.refunded_at | when }}{% endif %}
+  </dd>
+</dl>
+
+<h2>Билеты</h2>
+<table>
+  <thead>
+    <tr><th>Пассажир</th><th>Паспорт</th><th>Место</th><th class="number">Цена</th><th class="number">Скидка</th><th>Статус</th></tr>
+  </thead>
+  <tbody>
+  {% for ticket in booking.tickets %}
+    <tr>
+      <td>{{ ticket.passenger.last_name }} {{ ticket.passenger.first_name }}</td>
+      <td>{{ ticket.passenger.passport_number }}</td>
+      <td>{{ ticket.seat_number }}</td>
+      <td class="number">{{ ticket.price | money }}</td>
+      <td class="number">{{ ticket.discount_amount | money }}</td>
+      <td>{{ m.badge(ticket.status) }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<div class="actions">
+  {% if booking.status == "pending" %}
+  <form method="post" action="{{ url_for('pay_booking', code=booking.booking_code) }}">
+    <h2>Оплатить</h2>
+    <label>Способ
+      <select name="method">
+        <option value="card"{{ ' selected' if method != "sbp" }}>карта</option>
+        <option value="sbp"{{ ' selected' if method == "sbp" }}>СБП</option>
+      </select>
+      {{ m.field_error(errors, 'method') }}
+    </label>
+    <label>Номер операции в платёжной системе
+      <input name="external_ref" value="{{ external_ref }}">
+      {{ m.field_error(errors, 'external_ref') }}
+    </label>
+    <button>Оплатить</button>
+  </form>
+  {% endif %}
+
+  {% if booking.status in ("pending", "paid") %}
+  <form method="post" action="{{ url_for('cancel_booking', code=booking.booking_code) }}">
+    <h2>Отмена</h2>
+    {% if booking.status == "paid" %}
+    <p class="muted">Оплаченная бронь вернётся только по возвратному тарифу.</p>
+    {% endif %}
+    <button class="danger">Отменить бронь</button>
+  </form>
+  {% endif %}
+</div>
+
+<h2>Журнал изменений</h2>
+<table>
+  <thead><tr><th>Когда</th><th>Действие</th><th>Запись</th></tr></thead>
+  <tbody>
+  {% for entry in history %}
+    <tr>
+      <td>{{ entry.changed_at | when }}</td>
+      <td>{{ label(entry.operation) }}</td>
+      <td>{{ label(entry.table_name) }} № {{ entry.row_pk }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Поиск рейсов — Airbooking{% endblock %}
+{% block content %}
+<h1>Поиск рейсов</h1>
+<form method="get" action="{{ url_for('search') }}" class="filters">
+  <label>Откуда
+    <select name="departure_iata" required>
+      <option value="">Выберите аэропорт</option>
+      {% for airport in airports %}
+      <option value="{{ airport.iata_code }}"{{ ' selected' if airport.iata_code == form.departure_iata }}>{{ airport.city }} ({{ airport.iata_code }})</option>
+      {% endfor %}
+    </select>
+    {{ m.field_error(errors, 'departure_iata') }}
+  </label>
+  <label>Куда
+    <select name="arrival_iata" required>
+      <option value="">Выберите аэропорт</option>
+      {% for airport in airports %}
+      <option value="{{ airport.iata_code }}"{{ ' selected' if airport.iata_code == form.arrival_iata }}>{{ airport.city }} ({{ airport.iata_code }})</option>
+      {% endfor %}
+    </select>
+    {{ m.field_error(errors, 'arrival_iata') }}
+  </label>
+  <label>Дата вылета
+    <input type="date" name="date" value="{{ form.date }}" required>
+    {{ m.field_error(errors, 'date') }}
+  </label>
+  <label>Пассажиров
+    <input type="number" name="passengers" min="1" max="9" value="{{ form.passengers }}">
+    {{ m.field_error(errors, 'passengers') }}
+  </label>
+  <button>Найти</button>
+</form>
+
+{% if offers is defined %}
+  {% if offers %}
+  <table>
+    <thead>
+      <tr><th>Рейс</th><th>Вылет</th><th>Прилёт</th><th>Тариф</th><th>Цена</th><th>Осталось мест</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for offer in offers %}
+      <tr>
+        <td>{{ offer.flight_number }}</td>
+        <td>{{ offer.departure_iata }}, {{ offer.departure_time | when }}</td>
+        <td>{{ offer.arrival_iata }}, {{ offer.arrival_time | when }}</td>
+        <td>{{ offer.template_name }}, {{ offer.service_class }}</td>
+        <td>{{ offer.price | money }}</td>
+        <td>{{ offer.available_seats }}</td>
+        <td><a href="{{ url_for('booking_form') }}?flight_fare_id={{ offer.flight_fare_id }}&passengers={{ form.passengers }}">Забронировать</a></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  {% if upcoming %}
+  <p>На эту дату по этому маршруту не хватает мест.</p>
+  {% elif total %}
+  <p>Рейсы на эту дату уже отправились: поиск показывает только будущие вылеты.</p>
+  {% else %}
+  <p>На эту дату по этому маршруту рейсов нет.</p>
+  {% endif %}
+  <p><a href="{{ schedule }}">Рейсы этого маршрута в расписании</a></p>
+  {% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Расписание — Airbooking{% endblock %}
+{% block content %}
+<h1>Расписание <span class="muted">рейсов: {{ total }}</span></h1>
+
+<form method="get" action="{{ url_for('schedule') }}" class="filters">
+  <label>Откуда
+    <select name="departure_iata">
+      <option value="">Любой аэропорт</option>
+      {% for airport in airports %}
+      <option value="{{ airport.iata_code }}"{{ ' selected' if airport.iata_code == form.departure_iata }}>{{ airport.city }} ({{ airport.iata_code }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Куда
+    <select name="arrival_iata">
+      <option value="">Любой аэропорт</option>
+      {% for airport in airports %}
+      <option value="{{ airport.iata_code }}"{{ ' selected' if airport.iata_code == form.arrival_iata }}>{{ airport.city }} ({{ airport.iata_code }})</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Вылет с <input type="date" name="date_from" value="{{ form.date_from | day }}"></label>
+  <label>по <input type="date" name="date_to" value="{{ form.date_to | day }}"></label>
+  <input type="hidden" name="limit" value="{{ form.limit }}">
+  <button>Показать</button>
+</form>
+
+{% if items %}
+<table>
+  <thead><tr><th>Рейс</th><th>Вылет</th><th>Прилёт</th><th></th></tr></thead>
+  <tbody>
+  {% for flight in items %}
+    <tr>
+      <td>{{ flight.flight_number }}</td>
+      <td>{{ flight.departure_iata }}, {{ flight.departure_time | when }}</td>
+      <td>{{ flight.arrival_iata }}, {{ flight.arrival_time | when }}</td>
+      <td><a href="{{ url_for('flight_card', flight_id=flight.flight_id) }}">Тарифы и места</a></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{{ m.pager(form.page, last, page_link) }}
+{% else %}
+<p>Рейсов с такими условиями нет.</p>
+{% endif %}
+{% endblock %}

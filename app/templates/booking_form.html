@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Бронирование — Airbooking{% endblock %}
+{% block content %}
+<h1>Бронирование</h1>
+<dl class="facts">
+  <dt>Рейс</dt><dd>{{ flight.flight_number }}</dd>
+  <dt>Вылет</dt><dd>{{ flight.departure_iata }}, {{ flight.departure_time | when }}</dd>
+  <dt>Прилёт</dt><dd>{{ flight.arrival_iata }}, {{ flight.arrival_time | when }}</dd>
+  <dt>Тариф</dt><dd>{{ fare.template_name }}, класс «{{ fare.service_class }}»{{ ', возвратный' if fare.refundable }}</dd>
+  <dt>Цена за место</dt><dd>{{ fare.price | money }}</dd>
+  <dt>Осталось мест</dt><dd>{{ fare.available_seats }}</dd>
+</dl>
+
+<form method="post" action="{{ url_for('create_booking') }}">
+  <input type="hidden" name="flight_fare_id" value="{{ fare.flight_fare_id }}">
+  <table class="passengers">
+    <thead>
+      <tr><th>Пассажир</th><th>Место</th><th>Фамилия</th><th>Имя</th><th>Паспорт</th></tr>
+    </thead>
+    <tbody>
+    {% for person in people %}{% set n = loop.index0 %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>
+          <select name="seat">
+            <option value="">Выберите место</option>
+            {% if person.seat and person.seat not in free %}
+            <option value="{{ person.seat }}" selected>{{ person.seat }}</option>
+            {% endif %}
+            {% for seat in free %}
+            <option value="{{ seat }}"{{ ' selected' if person.seat == seat }}>{{ seat }}</option>
+            {% endfor %}
+          </select>
+          {{ m.field_error(errors, 'passengers.' ~ n ~ '.seat') }}
+        </td>
+        <td><input name="last_name" value="{{ person.last_name or '' }}">{{ m.field_error(errors, 'passengers.' ~ n ~ '.last_name') }}</td>
+        <td><input name="first_name" value="{{ person.first_name or '' }}">{{ m.field_error(errors, 'passengers.' ~ n ~ '.first_name') }}</td>
+        <td><input name="passport_number" inputmode="numeric" maxlength="10" value="{{ person.passport_number or '' }}">{{ m.field_error(errors, 'passengers.' ~ n ~ '.passport_number') }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {{ m.field_error(errors, 'flight_fare_id') }}{{ m.field_error(errors, 'passengers') }}
+
+  {% if discounts %}
+  <label>Скидка
+    <select name="discount_id">
+      <option value="">Без скидки</option>
+      {% for discount in discounts %}
+      <option value="{{ discount.discount_id }}"{{ ' selected' if discount.discount_id == chosen | int }}>{{ discount.name }} — {{ cell(discount.discount_value, 'discount_value', discount) }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <button>Забронировать</button>
+</form>
+{% endblock %}

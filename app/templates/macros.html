@@ -1,0 +1,19 @@
+{#- Общие части страниц: сообщение об ошибке поля и постраничная навигация. -#}
+
+{% macro field_error(errors, name) -%}
+{% if errors is defined and errors.get(name) %}<small class="bad">{{ errors[name] }}</small>{% endif %}
+{%- endmacro %}
+
+{% macro pager(page, last, link) -%}
+{% if last > 1 %}
+<nav class="pager">
+  <span>Страница {{ page }} из {{ last }}</span>
+  {% if page > 1 %}<a href="{{ link(page - 1) }}">← Назад</a>{% endif %}
+  {% if page < last %}<a href="{{ link(page + 1) }}">Вперёд →</a>{% endif %}
+</nav>
+{% endif %}
+{%- endmacro %}
+
+{% macro badge(value) -%}
+<span class="badge {{ value | kind }}">{{ label(value) }}</span>
+{%- endmacro %}

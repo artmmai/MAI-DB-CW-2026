@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Airbooking{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="{{ url_for('index') }}">Airbooking</a>
+  <nav>
+    <a href="{{ url_for('index') }}">Поиск</a>
+    <a href="{{ url_for('schedule') }}">Расписание</a>
+    <a href="{{ url_for('bookings_list') }}">Брони</a>
+    <a href="{{ url_for('catalogs') }}">Справочники</a>
+    <a href="{{ url_for('reports_list') }}">Отчёты</a>
+    <a href="/docs">API</a>
+  </nav>
+</header>
+<main>
+  {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}
+  {% if error %}<p class="notice bad" role="alert">{{ error }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

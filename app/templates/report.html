@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} — Airbooking{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<p class="muted">
+  {% for name, value in shown %}
+  {{ name }}: {{ value }}{{ "; " if not loop.last }}
+  {% endfor %}
+</p>
+
+{% if rows %}
+<div class="scroll">
+<table>
+  <thead>
+    <tr>{% for name in columns %}<th>{{ column(name) }}</th>{% endfor %}</tr>
+  </thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>{% for name in columns %}<td>{{ cell(row[name], name, row) }}</td>{% endfor %}</tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p>По этим параметрам данных нет.</p>
+{% endif %}
+<p><a href="{{ url_for('reports_list') }}">← Все отчёты</a></p>
+{% endblock %}

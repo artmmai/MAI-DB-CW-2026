@@ -1,0 +1,17 @@
+# В образ приложения попадает только то, что нужно для запуска
+.git
+.venv
+.uv-cache
+.python
+.scratch
+var
+.env
+.env.*
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+docs
+tests
+benchmarks
+scripts
+*.pdf

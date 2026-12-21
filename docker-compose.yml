@@ -1,0 +1,70 @@
+# Развёртывание одним файлом: PostgreSQL 16 и приложение.
+# Секреты берутся из .env (образец — .env.example); без них compose откажется запускаться.
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-airbooking}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?задайте POSTGRES_PASSWORD в .env}
+      APP_DB_USER: ${APP_DB_USER:-app_user}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?задайте APP_DB_PASSWORD в .env}
+      MIGRATOR_DB_USER: ${MIGRATOR_DB_USER:-migrator}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?задайте MIGRATOR_DB_PASSWORD в .env}
+    ports:
+      # Порты опубликованы только на 127.0.0.1: снаружи машины база и приложение недоступны
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-airbooking}"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Миграции выполняет роль migrator: владелец схемы. Приложение таких прав не имеет.
+  migrate:
+    build: .
+    command: alembic upgrade head
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-airbooking}
+      MIGRATOR_DB_USER: ${MIGRATOR_DB_USER:-migrator}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?задайте MIGRATOR_DB_PASSWORD в .env}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Демо-данные грузит роль миграций: загрузка пишет во все таблицы.
+  # При повторном запуске команда видит готовые данные и завершается, не дублируя их.
+  seed:
+    build: .
+    command: python -m app.cli seed demo
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-airbooking}
+      MIGRATOR_DB_USER: ${MIGRATOR_DB_USER:-migrator}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?задайте MIGRATOR_DB_PASSWORD в .env}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  web:
+    build: .
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-airbooking}
+      APP_DB_USER: ${APP_DB_USER:-app_user}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?задайте APP_DB_PASSWORD в .env}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:

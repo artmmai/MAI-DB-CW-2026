@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block title %}Отчёты — Airbooking{% endblock %}
+{% block content %}
+<h1>Отчёты</h1>
+<form method="post" action="{{ url_for('refresh_analytics') }}">
+  <button>Пересчитать аналитику</button>
+  <span class="muted">Нужен отчёту «Топ маршрутов по месяцам»: он читает заранее посчитанное представление.</span>
+</form>
+
+{% for info, inputs in reports %}
+<section>
+  <h2>{{ info.title }}</h2>
+  <form method="get" action="{{ url_for('report_page', key=info.key) }}" class="filters">
+    {% for field in inputs %}
+    <label>{{ field.title }}
+      {% if field.kind == "date" %}
+      <input type="date" name="{{ field.name }}" value="{{ field.value }}"{{ ' required' if field.required }}>
+      {% elif field.kind == "number" %}
+      <input type="number" name="{{ field.name }}" value="{{ field.value }}"{{ ' required' if field.required }}>
+      {% else %}
+      <input name="{{ field.name }}" value="{{ field.value }}"{{ ' required' if field.required }}>
+      {% endif %}
+    </label>
+    {% endfor %}
+    <button>Показать</button>
+  </form>
+</section>
+{% endfor %}
+{% endblock %}
