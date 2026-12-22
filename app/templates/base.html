@@ -7,16 +7,24 @@
   <link rel="stylesheet" href="{{ url_for('static', path='style.css') }}">
 </head>
 <body>
+{% set managing = manager or request.url.path.startswith(('/manager', '/reports', '/catalogs', '/fares/')) %}
 <header class="top">
-  <a class="brand" href="{{ url_for('index') }}">Airbooking</a>
-  <nav>
-    <a href="{{ url_for('index') }}">Поиск</a>
-    <a href="{{ url_for('schedule') }}">Расписание</a>
-    <a href="{{ url_for('bookings_list') }}">Брони</a>
+  <a class="brand" href="{{ url_for('manager_schedule' if managing else 'index') }}">Airbooking</a>
+  <nav aria-label="Основное меню">
+    {% if managing %}
+    <a href="{{ url_for('manager_schedule') }}">Рейсы</a>
     <a href="{{ url_for('catalogs') }}">Справочники</a>
     <a href="{{ url_for('reports_list') }}">Отчёты</a>
     <a href="/docs">API</a>
+    {% else %}
+    <a href="{{ url_for('index') }}">Поиск</a>
+    <a href="{{ url_for('schedule') }}">Расписание</a>
+    <a href="{{ url_for('bookings_list') }}">Брони</a>
+    {% endif %}
   </nav>
+  <a class="switch" href="{{ url_for('schedule' if managing else 'manager_schedule') }}">
+    {{ 'Покупатель' if managing else 'Менеджер' }} →
+  </a>
 </header>
 <main>
   {% if flash %}<p class="notice" role="status">{{ flash }}</p>{% endif %}

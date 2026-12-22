@@ -283,3 +283,200 @@ table input {
   background: #eceff3;
   color: var(--off);
 }
+
+.switch {
+  margin-left: auto;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.periods {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+
+.periods a {
+  padding: 7px 12px;
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.periods a:hover,
+.periods [aria-current] {
+  background: #e0ebff;
+  color: #1344a6;
+}
+
+.periods [aria-current] {
+  font-weight: 600;
+}
+
+.cta {
+  display: inline-block;
+  padding: 9px 14px;
+  border-radius: 7px;
+  background: var(--accent);
+  color: white;
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.cta:hover {
+  background: #0647c5;
+}
+
+a:focus-visible,
+button:focus-visible {
+  outline: 3px solid #1344a6;
+  outline-offset: 3px;
+}
+
+.schedule td {
+  vertical-align: middle;
+}
+
+.schedule td:last-child {
+  text-align: right;
+}
+
+.closed {
+  background: #fff4d6;
+  border-color: #efdaaa;
+}
+
+.fare {
+  display: grid;
+  grid-template-columns: 2fr 1fr 2fr auto;
+  align-items: center;
+  justify-items: start;
+  gap: 16px;
+  padding: 18px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+}
+
+.price {
+  font-size: 19px;
+  white-space: nowrap;
+}
+
+@media (max-width: 840px) {
+  .schedule, .schedule tbody, .schedule tr, .schedule td {
+    display: block;
+    border: 0;
+    background: transparent;
+  }
+
+  .schedule thead {
+    display: none;
+  }
+
+  .schedule tr {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    margin-bottom: 12px;
+    padding: 10px;
+  }
+
+  .schedule td {
+    padding: 4px;
+  }
+
+  .schedule td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .schedule td:last-child {
+    text-align: left;
+  }
+
+  .fare {
+    grid-template-columns: 1fr auto;
+  }
+
+  .filters label, .filters select {
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .cabin {
+    max-width: 100%;
+  }
+
+  .seat {
+    min-width: 0;
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 540px) {
+  .top nav {
+    order: 1;
+    width: 100%;
+  }
+
+  .periods a {
+    padding: 7px;
+    font-size: 14px;
+  }
+
+  .fare {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .cta {
+    width: 100%;
+  }
+}
+
+.passengers label span {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.passengers input, .edit-fares input {
+  width: 100%;
+  min-width: 0;
+}
+
+.passengers {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 840px) {
+  :is(.passengers, .edit-fares),
+  :is(.passengers, .edit-fares) :is(tbody, tr, td) {
+    display: block;
+    border: 0;
+  }
+
+  :is(.passengers, .edit-fares) thead {
+    display: none;
+  }
+
+  :is(.passengers, .edit-fares) tr {
+    border: 1px solid var(--line);
+    padding: 6px;
+  }
+
+  :is(.passengers, .edit-fares) td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--muted);
+  }
+
+  .passengers label span {
+    position: static;
+    clip-path: none;
+  }
+}

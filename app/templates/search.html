@@ -36,7 +36,7 @@
 
 {% if offers is defined %}
   {% if offers %}
-  <table>
+  <div class="scroll"><table>
     <thead>
       <tr><th>Рейс</th><th>Вылет</th><th>Прилёт</th><th>Тариф</th><th>Цена</th><th>Осталось мест</th><th></th></tr>
     </thead>
@@ -49,11 +49,11 @@
         <td>{{ offer.template_name }}, {{ offer.service_class }}</td>
         <td>{{ offer.price | money }}</td>
         <td>{{ offer.available_seats }}</td>
-        <td><a href="{{ url_for('booking_form') }}?flight_fare_id={{ offer.flight_fare_id }}&passengers={{ form.passengers }}">Забронировать</a></td>
+        <td><a class="cta" href="{{ url_for('booking_form') }}?flight_fare_id={{ offer.flight_fare_id }}&passengers={{ form.passengers }}">Забронировать</a></td>
       </tr>
     {% endfor %}
     </tbody>
-  </table>
+  </table></div>
   {% else %}
   {% if upcoming %}
   <p>На эту дату по этому маршруту не хватает мест.</p>

@@ -160,6 +160,8 @@ PHRASES = {
 
 def phrase(item: dict) -> str:
     """Фраза для поля: сообщения наших проверок уже по-русски, типовые — переводим."""
+    if item["type"] == "string_pattern_mismatch" and item["loc"][-1:] == ("passport_number",):
+        return "Введите серию и номер паспорта без пробелов — 10 цифр"
     if item["type"] == "value_error":
         return item["msg"].removeprefix("Value error, ")
     return PHRASES.get(item["type"], "Недопустимое значение")

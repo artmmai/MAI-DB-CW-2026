@@ -17,3 +17,32 @@
 {% macro badge(value) -%}
 <span class="badge {{ value | kind }}">{{ label(value) }}</span>
 {%- endmacro %}
+
+{% macro flight_info(flight) %}
+<dl class="facts">
+  <dt>Вылет (МСК)</dt><dd>{{ flight.departure_iata }}, {{ flight.departure_time | when }}</dd>
+  <dt>Прилёт (МСК)</dt><dd>{{ flight.arrival_iata }}, {{ flight.arrival_time | when }}</dd>
+</dl>
+{% endmacro %}
+
+{% macro cabin(rows) %}
+<h2>Карта мест</h2>
+<div class="cabin">
+  {% for row in rows %}
+  <div class="cabin-row">
+    {% for seat in row %}<span class="seat{{ ' taken' if seat.taken }}">{{ seat.seat_number }}</span>{% endfor %}
+  </div>
+  {% endfor %}
+</div>
+
+{% endmacro %}
+
+{% macro availability(state) %}
+{% set style, title = {
+  'available': ('ok', 'Есть места'),
+  'departed': ('off', 'Рейс уже вылетел'),
+  'no_fares': ('off', 'Нет доступных тарифов'),
+  'sold_out': ('wait', 'Распродан')
+}[state] %}
+<span class="badge {{ style }}">{{ title }}</span>
+{% endmacro %}

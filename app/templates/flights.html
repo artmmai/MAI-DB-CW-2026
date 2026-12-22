@@ -3,9 +3,16 @@
 
 {% block title %}Расписание — Airbooking{% endblock %}
 {% block content %}
-<h1>Расписание <span class="muted">рейсов: {{ total }}</span></h1>
+<h1>{{ "Управление рейсами" if manager else "Расписание" }} <span class="muted">{{ total }}</span></h1>
 
-<form method="get" action="{{ url_for('schedule') }}" class="filters">
+<nav class="periods" aria-label="Период расписания">
+  {% for key, title in [('upcoming', 'Предстоящие'), ('past', 'Прошедшие'), ('all', 'Все рейсы')] %}
+  <a href="{{ request.url.remove_query_params('page').include_query_params(period=key) }}"
+     {% if form.period == key %}aria-current="page"{% endif %}>{{ title }}</a>
+  {% endfor %}
+</nav>
+<form method="get" action="{{ url_for('manager_schedule' if manager else 'schedule') }}" class="filters">
+  <input type="hidden" name="period" value="{{ form.period }}">
   <label>Откуда
     <select name="departure_iata">
       <option value="">Любой аэропорт</option>
@@ -29,21 +36,32 @@
 </form>
 
 {% if items %}
-<table>
-  <thead><tr><th>Рейс</th><th>Вылет</th><th>Прилёт</th><th></th></tr></thead>
+<table class="schedule">
+  <thead>
+    <tr><th>Рейс</th><th>Вылет (МСК)</th><th>Прилёт (МСК)</th><th>Доступность</th><th>Действие</th></tr>
+  </thead>
   <tbody>
   {% for flight in items %}
     <tr>
-      <td>{{ flight.flight_number }}</td>
-      <td>{{ flight.departure_iata }}, {{ flight.departure_time | when }}</td>
-      <td>{{ flight.arrival_iata }}, {{ flight.arrival_time | when }}</td>
-      <td><a href="{{ url_for('flight_card', flight_id=flight.flight_id) }}">Тарифы и места</a></td>
+      <td><strong>{{ flight.flight_number }}</strong></td>
+      <td data-label="Вылет (МСК)">{{ flight.departure_iata }}, {{ flight.departure_time | when }}</td>
+      <td data-label="Прилёт (МСК)">{{ flight.arrival_iata }}, {{ flight.arrival_time | when }}</td>
+      <td>{{ m.availability(flight.availability) }}</td>
+      <td>
+        {% if manager %}
+        <a href="{{ url_for('manager_flight_card', flight_id=flight.flight_id) }}">Управлять</a>
+        {% elif flight.availability == 'available' %}
+        <a class="cta" href="{{ url_for('flight_card', flight_id=flight.flight_id) }}">Выбрать тариф</a>
+        {% else %}
+        <a href="{{ url_for('flight_card', flight_id=flight.flight_id) }}">Подробнее</a>
+        {% endif %}
+      </td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
 {{ m.pager(form.page, last, page_link) }}
 {% else %}
-<p>Рейсов с такими условиями нет.</p>
+<p>Рейсов с такими условиями нет. Измените период или фильтры.</p>
 {% endif %}
 {% endblock %}

@@ -34,10 +34,21 @@ def location(response) -> str:
     return urlsplit(response.headers["location"]).path
 
 
+def post_actions(page: str) -> list[str]:
+    """Адреса, на которые браузер действительно отправит формы."""
+    return [
+        urlsplit(html.unescape(action)).path
+        for action in re.findall(r'<form method="post" action="([^"]+)"', page)
+    ]
+
+
 def book(api, fare: int, *passengers: dict, discount: int | None = None) -> str:
     """Бронирует через форму и возвращает адрес карточки брони."""
+    form = api.get("/book", params={"flight_fare_id": fare, "passengers": len(passengers)})
+    [action] = post_actions(form.text)
+    assert action == "/book"
     response = api.post(
-        "/book",
+        action,
         data=booking_form(*passengers, fare=fare, discount=discount),
         follow_redirects=False,
     )
@@ -117,13 +128,15 @@ def test_search_explains_why_there_are_no_offers(api, world):
 
 def test_flight_card_leads_to_booking_by_fares_that_have_seats(api, world):
     card = api.get(f"/flights/{world.flight}").text
-    assert f"/book?flight_fare_id={world.fare}\"" in card
-    assert f"/book?flight_fare_id={world.refundable_fare}\"" in card
+    assert f'/book?flight_fare_id={world.fare}"' in card
+    assert f'/book?flight_fare_id={world.refundable_fare}"' in card
+    assert "Сохранить" not in card and "История цены" not in card
+    assert 'class="cta"' in card and "Возвратный" in card
     assert "распродан" not in card
 
     api.post(f"/fares/{world.fare}", data={"available_seats": "0"})
     card = api.get(f"/flights/{world.flight}").text
-    assert f"/book?flight_fare_id={world.fare}\"" not in card
+    assert f'/book?flight_fare_id={world.fare}"' not in card
     assert card.count("распродан") == 1
 
 
@@ -144,6 +157,7 @@ def test_flight_that_already_departed_offers_no_booking(api, world):
     assert (gone.status_code, made.status_code) == (201, 201)
 
     card = api.get(f"/flights/{gone.json()['flight_id']}").text
+    assert "Рейс уже вылетел" in card
     assert "Забронировать" not in card  # места есть, но рейс ушёл
 
 
@@ -181,6 +195,13 @@ def test_booking_with_discount_applies_it(api, world):
 
 
 def test_invalid_booking_form_is_shown_again_with_explanations(api, world):
+    short = booking_form({**PERSON, "seat": "3A", "passport_number": "123456"}, fare=world.fare)
+    refused_passport = api.post("/book", data=short)
+    assert refused_passport.status_code == 422
+    assert "Введите серию и номер паспорта без пробелов — 10 цифр" in refused_passport.text
+    assert post_actions(refused_passport.text) == ["/book"]
+    assert 'value="123456"' in refused_passport.text
+
     bad_seat = api.post("/book", data=booking_form({"seat": "01A", **PERSON}, fare=world.fare))
     assert bad_seat.status_code == 422
     assert "Проверьте поля формы" in bad_seat.text
@@ -216,9 +237,12 @@ def test_invalid_booking_form_is_shown_again_with_explanations(api, world):
 
 def test_paid_refundable_booking_is_refunded_on_cancel(api, world):
     card = book(api, world.refundable_fare, {"seat": "1A", **PERSON})
-    api.post(f"{card}/pay", data={"method": "card"})
+    pay, cancel = post_actions(api.get(card).text)
+    assert (pay, cancel) == (f"{card}/pay", f"{card}/cancel")
+    paid = api.post(pay, data={"method": "card"})
+    assert post_actions(paid.text) == [cancel]
 
-    cancelled = api.post(f"{card}/cancel", follow_redirects=False)
+    cancelled = api.post(cancel, follow_redirects=False)
     assert (cancelled.status_code, location(cancelled)) == (303, card)
 
     shown = api.get(card).text
@@ -238,15 +262,16 @@ def test_cancel_of_paid_non_refundable_booking_is_refused(api, world):
 
 
 def test_price_change_is_written_to_history(api, world):
-    page = api.get(f"/flights/{world.flight}")
+    page = api.get(f"/manager/flights/{world.flight}")
     assert page.status_code == 200
     assert 'value="5000.00"' in page.text
+    assert "Забронировать" not in page.text and "Покупатель" in page.text
     assert page.text.count('class="seat') == 180
 
     saved = api.post(f"/fares/{world.fare}", data={"price": "5500"}, follow_redirects=False)
-    assert (saved.status_code, location(saved)) == (303, f"/flights/{world.flight}")
+    assert (saved.status_code, location(saved)) == (303, f"/manager/flights/{world.flight}")
 
-    page = api.get(f"/flights/{world.flight}").text
+    page = api.get(f"/manager/flights/{world.flight}").text
     assert "Тариф «Базовый» изменён: цена 5 500 ₽." in page
     assert 'value="5500.00"' in page
     assert "5 000 ₽" in page and "5 500 ₽" in page and "10.00 %" in page  # история цены
@@ -254,9 +279,9 @@ def test_price_change_is_written_to_history(api, world):
     restocked = api.post(
         f"/fares/{world.fare}", data={"available_seats": "40"}, follow_redirects=False
     )
-    assert (restocked.status_code, location(restocked)) == (303, f"/flights/{world.flight}")
+    assert (restocked.status_code, location(restocked)) == (303, f"/manager/flights/{world.flight}")
 
-    page = api.get(f"/flights/{world.flight}").text
+    page = api.get(f"/manager/flights/{world.flight}").text
     assert "Тариф «Базовый» изменён: запас мест 40." in page
     assert 'value="5500.00"' in page  # цена не менялась
 
@@ -292,7 +317,7 @@ def test_bookings_list_filters_sorts_and_pages(api, world):
 def test_schedule_and_catalogs_are_read_only_pages(api, world):
     schedule = api.get("/flights", params={"departure_iata": "SVO"})
     assert f'/flights/{world.flight}"' in schedule.text
-    assert "Тарифы и места" in schedule.text
+    assert "Выбрать тариф" in schedule.text and "Есть места" in schedule.text
     assert api.get("/flights/999999").status_code == 404
 
     catalogs = api.get("/catalogs")
@@ -322,7 +347,9 @@ def test_reports_run_with_form_parameters(api, mig_engine, app_engine):
     assert "Проверьте параметры отчёта «Топ маршрутов по месяцам»" in wrong.text
     assert api.get("/reports/no_such_report").status_code == 404
 
-    refreshed = api.post("/reports/refresh", follow_redirects=False)
+    [refresh] = post_actions(listed.text)
+    assert refresh == "/reports/refresh"
+    refreshed = api.post(refresh, follow_redirects=False)
     assert (refreshed.status_code, location(refreshed)) == (303, "/reports")
     assert "Аналитика пересчитана" in api.get("/reports").text
 
@@ -331,3 +358,58 @@ def test_unknown_pages_report_not_found(api):
     missing = api.get("/bookings/NOCODE")
     assert (missing.status_code, "Бронь с таким кодом не найдена" in missing.text) == (404, True)
     assert api.get("/nowhere").status_code == 404
+
+
+def test_periods_filter_before_pagination_and_keep_route(api, world):
+    past = []
+    for day in (1, 3):
+        made = api.post(
+            "/api/flights",
+            json=flight_payload(
+                world.aircraft,
+                world.departure_airport,
+                world.arrival_airport,
+                datetime(2025, 1, day, tzinfo=UTC),
+            ),
+        )
+        assert made.status_code == 201
+        past.append(f'/flights/{made.json()["flight_id"]}"')
+
+    future = f'/flights/{world.flight}"'
+    upcoming = api.get("/flights?limit=1").text
+    assert future in upcoming and past[0] not in upcoming
+    first = api.get("/flights?period=past&departure_iata=SVO&limit=1").text
+    assert past[1] in first and past[0] not in first and future not in first
+    assert "Рейс уже вылетел" in first
+    next_page = html.unescape(re.search(r'href="([^"]+)">Вперёд', first)[1])
+    assert "period=past" in next_page and "departure_iata=SVO" in next_page
+    assert past[0] in api.get(next_page).text
+    combined = api.get("/flights?period=all").text
+    assert future in combined and all(link in combined for link in past)
+    assert api.get("/flights?period=bad").status_code == 422
+    assert "Рейсов с такими условиями нет" in api.get("/flights?date_to=2025-01-05").text
+    manager = api.get("/manager")
+    assert manager.url.path == "/manager/flights"
+    assert all("/manager" + link in manager.text for link in [future, *past])
+
+
+def test_schedule_distinguishes_sold_out_and_missing_fares(api, world):
+    for fare_id in (world.fare, world.refundable_fare):
+        api.post(f"/fares/{fare_id}", data={"available_seats": "0"})
+    made = api.post(
+        "/api/flights",
+        json=flight_payload(
+            world.aircraft,
+            world.departure_airport,
+            world.arrival_airport,
+            datetime(2030, 7, 5, tzinfo=UTC),
+        ),
+    )
+    assert made.status_code == 201
+    schedule = api.get("/flights").text
+    assert "Распродан" in schedule and "Нет доступных тарифов" in schedule
+    assert "Выбрать тариф" not in schedule
+    empty = api.get(f"/flights/{made.json()['flight_id']}").text
+    assert "Нет доступных тарифов" in empty and "Забронировать" not in empty
+    full = api.get(f"/flights/{world.flight}").text
+    assert "Все билеты распроданы" in full and "Забронировать" not in full

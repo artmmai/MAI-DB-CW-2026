@@ -3,7 +3,7 @@
 {% block title %}Отчёты — Airbooking{% endblock %}
 {% block content %}
 <h1>Отчёты</h1>
-<form method="post" action="{{ url_for('refresh_analytics') }}">
+<form method="post" action="{{ url_for('web_refresh_analytics') }}">
   <button>Пересчитать аналитику</button>
   <span class="muted">Нужен отчёту «Топ маршрутов по месяцам»: он читает заранее посчитанное представление.</span>
 </form>

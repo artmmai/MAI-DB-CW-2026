@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "macros.html" as m %}
+
+{% block title %}Рейс {{ flight.flight_number }} — Airbooking{% endblock %}
+{% block content %}
+<h1>Управление рейсом {{ flight.flight_number }}</h1>
+{{ m.flight_info(flight) }}
+
+<h2>Тарифы</h2>
+{% if fares %}
+<p class="muted">Смена цены записывается в историю: триггер базы делает это сам.</p>
+<table class="edit-fares">
+  <thead>
+    <tr><th>Тариф</th><th>Цена</th><th>Осталось мест</th><th></th></tr>
+  </thead>
+  <tbody>
+  {% for fare in fares %}
+    {% set form_id = 'fare-' ~ fare.flight_fare_id %}
+    <tr>
+      <td>{{ fare.template_name }}, класс «{{ fare.service_class }}»{{ ', возвратный' if fare.refundable }}</td>
+      <td data-label="Цена, ₽">
+        <input type="text" name="price" form="{{ form_id }}" value="{{ fare.price }}" aria-label="Цена">
+        {% if failed == fare.flight_fare_id %}{{ m.field_error(errors, 'price') }}{% endif %}
+      </td>
+      <td data-label="Осталось мест">
+        <input type="number" name="available_seats" form="{{ form_id }}" value="{{ fare.available_seats }}" min="0" aria-label="Осталось мест">
+        {% if failed == fare.flight_fare_id %}{{ m.field_error(errors, 'available_seats') }}{% endif %}
+      </td>
+      <td>
+        <form id="{{ form_id }}" method="post" action="{{ url_for('change_fare', fare_id=fare.flight_fare_id) }}">
+          <button>Сохранить</button>
+        </form>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{% else %}<p>Для рейса пока нет тарифов.</p>{% endif %}
+{{ m.cabin(rows) }}
+{% for fare in fares %}
+<section>
+<h2>История цены: {{ fare.template_name }}</h2>
+<div class="scroll"><table>
+  <thead><tr><th>Изменена</th><th class="number">Цена</th><th class="number">Прежняя цена</th><th class="number">Изменение цены</th><th class="number">Изменение, %</th></tr></thead>
+  <tbody>
+  {% for change in history[fare.flight_fare_id] %}
+    <tr>
+      <td>{{ cell(change.changed_at, 'changed_at') }}</td>
+      <td class="number">{{ cell(change.price, 'price') }}</td>
+      <td class="number">{{ cell(change.previous_price, 'previous_price') }}</td>
+      <td class="number">{{ cell(change.price_change, 'price_change') }}</td>
+      <td class="number">{{ cell(change.change_percent, 'change_percent') }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table></div>
+</section>
+{% endfor %}
+<p><a href="{{ url_for('manager_schedule') }}">← Управление рейсами</a></p>
+{% endblock %}

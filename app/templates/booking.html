@@ -36,7 +36,7 @@
 
 <div class="actions">
   {% if booking.status == "pending" %}
-  <form method="post" action="{{ url_for('pay_booking', code=booking.booking_code) }}">
+  <form method="post" action="{{ url_for('web_pay_booking', code=booking.booking_code) }}">
     <h2>Оплатить</h2>
     <label>Способ
       <select name="method">
@@ -54,7 +54,7 @@
   {% endif %}
 
   {% if booking.status in ("pending", "paid") %}
-  <form method="post" action="{{ url_for('cancel_booking', code=booking.booking_code) }}">
+  <form method="post" action="{{ url_for('web_cancel_booking', code=booking.booking_code) }}">
     <h2>Отмена</h2>
     {% if booking.status == "paid" %}
     <p class="muted">Оплаченная бронь вернётся только по возвратному тарифу.</p>

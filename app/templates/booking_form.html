@@ -13,17 +13,17 @@
   <dt>Осталось мест</dt><dd>{{ fare.available_seats }}</dd>
 </dl>
 
-<form method="post" action="{{ url_for('create_booking') }}">
+<form method="post" action="{{ url_for('web_create_booking') }}">
   <input type="hidden" name="flight_fare_id" value="{{ fare.flight_fare_id }}">
   <table class="passengers">
     <thead>
-      <tr><th>Пассажир</th><th>Место</th><th>Фамилия</th><th>Имя</th><th>Паспорт</th></tr>
+      <tr><th>Пассажир</th><th>Место</th><th>Фамилия</th><th>Имя</th><th>Паспорт (10 цифр)</th></tr>
     </thead>
     <tbody>
     {% for person in people %}{% set n = loop.index0 %}
       <tr>
-        <td>{{ loop.index }}</td>
-        <td>
+        <td data-label="Пассажир">{{ loop.index }}</td>
+        <td><label><span>Место</span>
           <select name="seat">
             <option value="">Выберите место</option>
             {% if person.seat and person.seat not in free %}
@@ -32,12 +32,12 @@
             {% for seat in free %}
             <option value="{{ seat }}"{{ ' selected' if person.seat == seat }}>{{ seat }}</option>
             {% endfor %}
-          </select>
+          </select></label>
           {{ m.field_error(errors, 'passengers.' ~ n ~ '.seat') }}
         </td>
-        <td><input name="last_name" value="{{ person.last_name or '' }}">{{ m.field_error(errors, 'passengers.' ~ n ~ '.last_name') }}</td>
-        <td><input name="first_name" value="{{ person.first_name or '' }}">{{ m.field_error(errors, 'passengers.' ~ n ~ '.first_name') }}</td>
-        <td><input name="passport_number" inputmode="numeric" maxlength="10" value="{{ person.passport_number or '' }}">{{ m.field_error(errors, 'passengers.' ~ n ~ '.passport_number') }}</td>
+        <td><label><span>Фамилия</span><input name="last_name" value="{{ person.last_name or '' }}"></label>{{ m.field_error(errors, 'passengers.' ~ n ~ '.last_name') }}</td>
+        <td><label><span>Имя</span><input name="first_name" value="{{ person.first_name or '' }}"></label>{{ m.field_error(errors, 'passengers.' ~ n ~ '.first_name') }}</td>
+        <td><label><span>Паспорт (10 цифр)</span><input name="passport_number" inputmode="numeric" required pattern="[0-9]{10}" maxlength="10" title="Введите серию и номер паспорта без пробелов — 10 цифр" value="{{ person.passport_number or '' }}"></label>{{ m.field_error(errors, 'passengers.' ~ n ~ '.passport_number') }}</td>
       </tr>
     {% endfor %}
     </tbody>

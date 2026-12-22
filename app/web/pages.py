@@ -3,7 +3,7 @@
 Адреса страниц не входят в контракт API: OpenAPI описывает только /api.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, Request, status
@@ -116,7 +116,7 @@ def booking_form(request: Request, engine: EngineDep) -> HTMLResponse:
     return _booking_form(request, engine, fare, [{} for _ in range(start.passengers)])
 
 
-@router.post("/book", name="create_booking")
+@router.post("/book", name="web_create_booking")
 async def create_booking(request: Request, engine: EngineDep) -> HTMLResponse:
     """Создаёт бронь. Отказ — снова форма с пояснением; введённое сохраняется."""
     data = await _booking_data(request)
@@ -226,7 +226,7 @@ def booking_card(request: Request, code: str, engine: EngineDep) -> HTMLResponse
     return _booking_card(request, engine, code)
 
 
-@router.post("/bookings/{code}/pay", name="pay_booking")
+@router.post("/bookings/{code}/pay", name="web_pay_booking")
 async def pay_booking(request: Request, code: str, engine: EngineDep) -> HTMLResponse:
     """Оплата брони, которая ждёт. Отказ — снова карточка с пояснением."""
     data = (await submitted(request)).values()
@@ -240,7 +240,7 @@ async def pay_booking(request: Request, code: str, engine: EngineDep) -> HTMLRes
     return redirected("Оплата прошла: билеты выданы.", request.url_for("booking_card", code=code))
 
 
-@router.post("/bookings/{code}/cancel", name="cancel_booking")
+@router.post("/bookings/{code}/cancel", name="web_cancel_booking")
 def cancel_booking(request: Request, code: str, engine: EngineDep) -> HTMLResponse:
     """Отмена: неоплаченная бронь снимается, оплаченная возвращается по возвратному тарифу."""
     try:
@@ -284,27 +284,55 @@ def _booking_card(
 
 @router.get("/flights", name="schedule")
 def schedule(request: Request, engine: EngineDep) -> HTMLResponse:
-    """Расписание: фильтр по маршруту и датам, постранично."""
-    filters, _ = validated(FlightFilter, query(request))
+    return _schedule(request, engine, manager=False)
+
+
+@router.get("/manager", name="manager")
+def manager(request: Request) -> RedirectResponse:
+    return RedirectResponse(request.url_for("manager_schedule"), status_code=303)
+
+
+@router.get("/manager/flights", name="manager_schedule")
+def manager_schedule(request: Request, engine: EngineDep) -> HTMLResponse:
+    return _schedule(request, engine, manager=True)
+
+
+def _schedule(request: Request, engine: EngineDep, manager: bool) -> HTMLResponse:
+    sent = query(request)
+    period = sent.pop("period", "all" if manager else "upcoming")
+    if period not in ("upcoming", "past", "all"):
+        return _invalid(request, "Проверьте период расписания")
+    filters, _ = validated(FlightFilter, sent)
     if filters is None:
         return _invalid(request, "Проверьте параметры расписания")
-    items, total = flights.page_of_flights(engine, filters)
+    items, total = flights.page_of_flights(engine, filters, period)
+    statuses = flights.availability(engine, [item["flight_id"] for item in items])
+    for item in items:
+        item["availability"] = statuses[item["flight_id"]]
+    kept = _kept(filters, ("page",)) | {"period": period}
     return page(
         request,
         "flights.html",
         airports=_airports(engine),
-        form=_kept(filters, ()),
+        form=_kept(filters, ()) | {"period": period},
         items=items,
         total=total,
         last=max(1, -(-total // filters.limit)),
-        page_link=lambda number: _link(request, "schedule", _kept(filters, ("page",)), page=number),
+        manager=manager,
+        page_link=lambda number: _link(
+            request, "manager_schedule" if manager else "schedule", kept, page=number
+        ),
     )
 
 
 @router.get("/flights/{flight_id}", name="flight_card")
 def flight_card(request: Request, flight_id: int, engine: EngineDep) -> HTMLResponse:
-    """Рейс: тарифы со сменой цены, карта мест и история цены каждого тарифа."""
     return _flight_card(request, engine, flight_id)
+
+
+@router.get("/manager/flights/{flight_id}", name="manager_flight_card")
+def manager_flight_card(request: Request, flight_id: int, engine: EngineDep) -> HTMLResponse:
+    return _flight_card(request, engine, flight_id, manager=True)
 
 
 @router.post("/fares/{fare_id}", name="change_fare")
@@ -318,16 +346,23 @@ async def change_fare(request: Request, fare_id: int, engine: EngineDep) -> HTML
     if patch is None or not patch.model_fields_set:
         errors = errors or {"price": "Укажите новую цену или запас мест"}
         return _flight_card(
-            request, engine, fare["flight_id"], *invalid(errors), fare["flight_fare_id"]
+            request,
+            engine,
+            fare["flight_id"],
+            *invalid(errors),
+            fare["flight_fare_id"],
+            manager=True,
         )
     try:
         changed = flights.update_fare(engine, fare_id, patch)
     except (DomainError, InvalidInput) as error:
-        return _flight_card(request, engine, fare["flight_id"], *refused(error), fare_id)
+        return _flight_card(
+            request, engine, fare["flight_id"], *refused(error), fare_id, manager=True
+        )
     changes = _changes(patch, changed)
     return redirected(
         f"Тариф «{changed['template_name']}» изменён: {changes}.",
-        request.url_for("flight_card", flight_id=fare["flight_id"]),
+        request.url_for("manager_flight_card", flight_id=fare["flight_id"]),
     )
 
 
@@ -349,29 +384,31 @@ def _flight_card(
     status_code: int = 200,
     errors: dict | None = None,
     failed: int | None = None,
+    manager: bool = False,
 ) -> HTMLResponse:
     flight = flights.get_flight(engine, flight_id)
     if flight is None:
         return _missing(request, "Рейс не найден")
     fares = flights.fares(engine, flight_id)
-    return page(
-        request,
-        "flight.html",
-        status_code,
-        flight=flight,
-        fares=fares,
-        history={
+    availability = flights.availability(engine, [flight_id])[flight_id]
+    context = {
+        "flight": flight,
+        "fares": fares,
+        "rows": _seat_rows(flights.seats(engine, flight_id)),
+        "availability": availability,
+        "error": message,
+        "errors": errors or {},
+        "failed": failed,
+    }
+    if manager:
+        context["history"] = {
             fare["flight_fare_id"]: reports.rows(
                 engine, "price_dynamics", {"flight_fare_id": fare["flight_fare_id"]}
             )
             for fare in fares
-        },
-        rows=_seat_rows(flights.seats(engine, flight_id)),
-        # Отправившийся рейс забронировать нельзя: база ответит отказом
-        bookable=flight["departure_time"] > datetime.now(UTC),
-        error=message,
-        errors=errors or {},
-        failed=failed,
+        }
+    return page(
+        request, "manager_flight.html" if manager else "flight.html", status_code, **context
     )
 
 
@@ -437,7 +474,7 @@ def report_page(request: Request, key: str, engine: EngineDep) -> HTMLResponse:
     )
 
 
-@router.post("/reports/refresh", name="refresh_analytics")
+@router.post("/reports/refresh", name="web_refresh_analytics")
 def refresh_analytics(request: Request, engine: EngineDep) -> RedirectResponse:
     """Пересчёт mv_route_revenue — источника отчёта «Топ маршрутов по месяцам»."""
     reports.refresh(engine)

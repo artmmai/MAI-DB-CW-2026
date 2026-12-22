@@ -4,72 +4,36 @@
 {% block title %}Рейс {{ flight.flight_number }} — Airbooking{% endblock %}
 {% block content %}
 <h1>Рейс {{ flight.flight_number }}</h1>
-<dl class="facts">
-  <dt>Вылет</dt><dd>{{ flight.departure_iata }}, {{ flight.departure_time | when }}</dd>
-  <dt>Прилёт</dt><dd>{{ flight.arrival_iata }}, {{ flight.arrival_time | when }}</dd>
-</dl>
-
-<h2>Тарифы</h2>
-<p class="muted">Смена цены записывается в историю: триггер базы делает это сам.</p>
-<table>
-  <thead>
-    <tr><th>Тариф</th><th>Цена</th><th>Осталось мест</th><th></th><th>Бронирование</th></tr>
-  </thead>
-  <tbody>
+{{ m.flight_info(flight) }}
+{% if availability == 'departed' %}
+<p class="notice closed">Рейс уже вылетел. Бронирование билетов на этот рейс закрыто.</p>
+{% elif availability == 'no_fares' %}
+<p class="notice closed">Нет доступных тарифов. Продажа билетов ещё не открыта.</p>
+{% elif availability == 'sold_out' %}
+<p class="notice closed">Все билеты распроданы. Свободных мест для бронирования нет.</p>
+{% endif %}
+{% if fares %}
+<h2>{{ 'Выберите тариф' if availability == 'available' else 'Тарифы' }}</h2>
+<div class="fares">
   {% for fare in fares %}
-    {% set form_id = 'fare-' ~ fare.flight_fare_id %}
-    <tr>
-      <td>{{ fare.template_name }}, класс «{{ fare.service_class }}»{{ ', возвратный' if fare.refundable }}</td>
-      <td>
-        <input type="text" name="price" form="{{ form_id }}" value="{{ fare.price }}" aria-label="Цена">
-        {% if failed == fare.flight_fare_id %}{{ m.field_error(errors, 'price') }}{% endif %}
-      </td>
-      <td>
-        <input type="number" name="available_seats" form="{{ form_id }}" value="{{ fare.available_seats }}" min="0" aria-label="Осталось мест">
-        {% if failed == fare.flight_fare_id %}{{ m.field_error(errors, 'available_seats') }}{% endif %}
-      </td>
-      <td>
-        <form id="{{ form_id }}" method="post" action="{{ url_for('change_fare', fare_id=fare.flight_fare_id) }}">
-          <button>Сохранить</button>
-        </form>
-      </td>
-      <td>
-        {% if bookable and fare.available_seats > 0 %}
-        <a href="{{ url_for('booking_form') }}?flight_fare_id={{ fare.flight_fare_id }}">Забронировать</a>
-        {% elif bookable %}<span class="muted">распродан</span>{% endif %}
-      </td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-
-<h2>Карта мест</h2>
-<div class="cabin">
-  {% for row in rows %}
-  <div class="cabin-row">
-    {% for seat in row %}<span class="seat{{ ' taken' if seat.taken }}">{{ seat.seat_number }}</span>{% endfor %}
-  </div>
+  <section class="fare">
+    <div>
+      <strong>{{ fare.template_name }}</strong>
+      <div class="muted">Класс «{{ fare.service_class }}»</div>
+      {% if fare.refundable %}<span class="badge ok">Возвратный</span>
+      {% else %}<span class="muted">Невозвратный</span>{% endif %}
+    </div>
+    <strong class="price">{{ fare.price | money }}</strong>
+    {% if availability == 'available' and fare.available_seats > 0 %}
+    <span>Осталось мест по тарифу: {{ fare.available_seats }}</span>
+    <a class="cta" href="{{ url_for('booking_form') }}?flight_fare_id={{ fare.flight_fare_id }}">Забронировать</a>
+    {% elif availability != 'departed' %}
+    <span class="badge wait">Тариф распродан</span>
+    {% endif %}
+  </section>
   {% endfor %}
 </div>
-
-{% for fare in fares %}
-<section>
-<h2>История цены: {{ fare.template_name }}</h2>
-<table>
-  <thead><tr><th>Изменена</th><th class="number">Цена</th><th class="number">Прежняя цена</th><th class="number">Изменение цены</th><th class="number">Изменение, %</th></tr></thead>
-  <tbody>
-  {% for change in history[fare.flight_fare_id] %}
-    <tr>
-      <td>{{ cell(change.changed_at, 'changed_at') }}</td>
-      <td class="number">{{ cell(change.price, 'price') }}</td>
-      <td class="number">{{ cell(change.previous_price, 'previous_price') }}</td>
-      <td class="number">{{ cell(change.price_change, 'price_change') }}</td>
-      <td class="number">{{ cell(change.change_percent, 'change_percent') }}</td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-</section>
-{% endfor %}
+{% endif %}
 <p><a href="{{ url_for('schedule') }}">← Расписание</a></p>
+{{ m.cabin(rows) }}
 {% endblock %}

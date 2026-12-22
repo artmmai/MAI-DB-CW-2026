@@ -3,7 +3,7 @@
 from datetime import timedelta
 
 from pydantic import ValidationError
-from sqlalchemy import Engine, func, insert, select, text
+from sqlalchemy import Engine, bindparam, func, insert, select, text
 
 from app.db import models
 from app.db.errors import InvalidInput, not_found
@@ -22,7 +22,9 @@ DISCOUNTS = models.Discount.__table__
 FARE_DISCOUNTS = models.FareDiscount.__table__
 
 
-def page_of_flights(engine: Engine, filters: FlightFilter) -> tuple[list[dict], int]:
+def page_of_flights(
+    engine: Engine, filters: FlightFilter, period: str = "all"
+) -> tuple[list[dict], int]:
     """Расписание: маршрут, даты вылета, страница; по времени вылета."""
     departure, arrival = _airports()
     conditions = []
@@ -34,12 +36,39 @@ def page_of_flights(engine: Engine, filters: FlightFilter) -> tuple[list[dict], 
         conditions.append(FLIGHTS.c.departure_time >= filters.date_from)
     if filters.date_to:
         conditions.append(FLIGHTS.c.departure_time < filters.date_to + timedelta(days=1))
-    query = (
-        _flights(departure, arrival)
-        .where(*conditions)
-        .order_by(FLIGHTS.c.departure_time, FLIGHTS.c.flight_id)
+    if period == "upcoming":
+        conditions.append(FLIGHTS.c.departure_time > func.now())
+    elif period == "past":
+        conditions.append(FLIGHTS.c.departure_time <= func.now())
+    ordering = (
+        (FLIGHTS.c.departure_time.desc(), FLIGHTS.c.flight_id.desc())
+        if period == "past"
+        else (FLIGHTS.c.departure_time, FLIGHTS.c.flight_id)
     )
+    query = _flights(departure, arrival).where(*conditions).order_by(*ordering)
     return page_rows(engine, query, filters.page, filters.limit)
+
+
+def availability(engine: Engine, flight_ids: list[int]) -> dict[int, str]:
+    """Статус продажи для набора рейсов одним запросом."""
+    if not flight_ids:
+        return {}
+    statement = text("""
+        SELECT f.flight_id, CASE
+            WHEN f.departure_time <= now() THEN 'departed'
+            WHEN NOT EXISTS (SELECT 1 FROM flight_fares ff WHERE ff.flight_id = f.flight_id)
+                THEN 'no_fares'
+            WHEN EXISTS (SELECT 1 FROM flight_fares ff
+                         WHERE ff.flight_id = f.flight_id AND ff.available_seats > 0)
+             AND EXISTS (SELECT 1 FROM v_flight_seat_map sm
+                         WHERE sm.flight_id = f.flight_id AND NOT sm.taken)
+                THEN 'available'
+            ELSE 'sold_out'
+        END AS status
+        FROM flights f WHERE f.flight_id IN :ids
+    """).bindparams(bindparam("ids", expanding=True))
+    with engine.connect() as conn:
+        return dict(conn.execute(statement, {"ids": flight_ids}).all())
 
 
 def search(engine: Engine, params: FlightSearchParams) -> list[dict]:
